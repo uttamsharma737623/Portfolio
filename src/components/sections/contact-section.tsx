@@ -33,14 +33,6 @@ export function ContactSection() {
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: { name: '', email: '', message: '' },
-    // This makes the form errors sync with the server action state
-    errors: state.errors
-      ? {
-          name: state.errors.name?.join(', '),
-          email: state.errors.email?.join(', '),
-          message: state.errors.message?.join(', '),
-        }
-      : undefined,
   });
 
   useEffect(() => {
@@ -50,15 +42,23 @@ export function ContactSection() {
         description: state.message,
       });
       form.reset();
-      formRef.current?.reset();
     } else if (state.status === 'error') {
       toast({
         title: 'Error',
         description: state.message,
         variant: 'destructive',
       });
+      form.reset(form.getValues());
     }
   }, [state, toast, form]);
+
+  useEffect(() => {
+    if (state.status === 'error' && state.errors) {
+      form.setError('name', { message: state.errors.name?.join(', ') });
+      form.setError('email', { message: state.errors.email?.join(', ') });
+      form.setError('message', { message: state.errors.message?.join(', ') });
+    }
+  }, [state, form]);
 
   return (
     <section id="contact" className="py-24 sm:py-32 bg-muted/50">
@@ -71,7 +71,15 @@ export function ContactSection() {
         </div>
         <div className="max-w-xl mx-auto">
           <Form {...form}>
-            <form ref={formRef} action={formAction} className="space-y-6">
+            <form
+              ref={formRef}
+              action={(formData) => {
+                form.handleSubmit(() => {
+                  formAction(formData);
+                })();
+              }}
+              className="space-y-6"
+            >
               <FormField
                 control={form.control}
                 name="name"
